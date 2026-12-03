@@ -23,6 +23,10 @@ PERMISSION_CATALOG: list[tuple[str, str]] = [
     ("customers.manage", "Add / edit customers"),
     # Reports
     ("reports.view", "View reports & reconciliation"),
+    # HR / Payroll
+    ("hr.view", "View employees & HR records"),
+    ("hr.manage", "Add / edit employees, attendance, leave, advances"),
+    ("hr.payroll", "Run payroll & view salaries"),
     # Administration
     ("user.manage", "Manage users"),
     ("role.manage", "Manage roles & permissions"),

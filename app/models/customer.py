@@ -16,6 +16,7 @@ class Customer(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "customers"
 
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    customer_code: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # e.g. CUS-000128
     customer_type: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
     contact_person: Mapped[str | None] = mapped_column(String(255), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
@@ -32,6 +33,12 @@ class Customer(Base, UUIDMixin, TimestampMixin):
     credit_limit_minor: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     payment_terms: Mapped[str | None] = mapped_column(String(30), nullable=True)
     credit_hold_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    # Default discount for this customer, in basis points (1000 = 10.00%).
+    # The POS pre-fills a sale discount from this.
+    default_discount_bps: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
 
 class CustomerLedgerEntry(Base, UUIDMixin, TimestampMixin):

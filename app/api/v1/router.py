@@ -1,6 +1,22 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    advance,
+    attendance,
+    employee,
+    hr_document,
+    hr_overview,
+    org_structure,
+    payroll,
+    reports,
+    suppliers,
+    purchase_orders,
+    stock_ledger,
+    stock_transfer,
+    stock_adjustment,
+    stock_count,
+    locations,
+    leave,
     auth,
     branches,
     organizations,
@@ -17,12 +33,9 @@ from app.api.v1 import (
     reference,
     receipts,
     roles,
+    disciplinary,
     users,
-    locations,
-    stock_count,
-    stock_adjustment,
-    stock_transfer,
-    stock_ledger
+    vehicle,
 )
 
 api_router = APIRouter()
@@ -47,7 +60,25 @@ api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(roles.router, prefix="/roles", tags=["roles"])
 api_router.include_router(permissions.router, prefix="/permissions", tags=["permissions"])
 api_router.include_router(locations.router, prefix="/locations", tags=["locations"])
+api_router.include_router(locations.item_locations_router, prefix="/products", tags=["item-locations"])
 api_router.include_router(stock_count.router, prefix="/stock-counts", tags=["stock-count"])
-api_router.include_router(stock_adjustment.router, prefix="/stock-adjustments", tags=["stock-adjustment"]) 
-api_router.include_router(stock_transfer.router, prefix="/stock-transfers", tags=["stock-transfer"])# import block
+api_router.include_router(stock_adjustment.router, prefix="/stock-adjustments", tags=["stock-adjustment"])
+api_router.include_router(stock_transfer.router, prefix="/stock-transfers", tags=["stock-transfer"])
 api_router.include_router(stock_ledger.router, prefix="/stock-movements", tags=["stock-ledger"])
+api_router.include_router(suppliers.router, prefix="/suppliers", tags=["suppliers"])
+api_router.include_router(purchase_orders.router, prefix="/purchase-orders", tags=["purchase-orders"])
+api_router.include_router(reports.router, prefix="/reports", tags=["reports"])
+api_router.include_router(employee.router, prefix="/employees", tags=["employees"])
+api_router.include_router(employee.contracts_router, prefix="/employees", tags=["contracts"])
+api_router.include_router(org_structure.departments_router, prefix="/departments", tags=["departments"])
+api_router.include_router(org_structure.positions_router, prefix="/positions", tags=["positions"])
+api_router.include_router(attendance.router, prefix="/attendance", tags=["attendance"])
+api_router.include_router(advance.router, prefix="/advances", tags=["advances"])
+api_router.include_router(hr_document.router, prefix="/hr-documents", tags=["hr-documents"])
+api_router.include_router(payroll.runs_router, prefix="/payroll/runs", tags=["payroll"])
+api_router.include_router(payroll.payslips_router, prefix="/payroll/payslips", tags=["payroll"])
+api_router.include_router(hr_overview.router, prefix="/hr", tags=["hr"])
+api_router.include_router(leave.types_router, prefix="/leave-types", tags=["leave"])
+api_router.include_router(leave.requests_router, prefix="/leave", tags=["leave"])
+api_router.include_router(disciplinary.router, prefix="/disciplinary", tags=["disciplinary"])
+api_router.include_router(vehicle.router, tags=["vehicles"])
