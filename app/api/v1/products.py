@@ -1,12 +1,16 @@
 import re
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import DbSession, require_permission
 from app.models.product import Product
+from app.models.receipt import Receipt, ReceiptItem
+from app.models.purchase_order import PurchaseOrder, PurchaseOrderLine
 from app.schemas.product import ProductCreate, ProductRead, ProductUpdate
+from app.schemas.product_analysis import ProductAnalysis, PurchasePoint, SalePoint
 
 router = APIRouter()
 
@@ -34,6 +38,80 @@ async def _generate_sku(db: DbSession, brand: str | None, code: str) -> str:
 async def list_products(db: DbSession, _=Depends(require_permission("inventory.view"))) -> list[Product]:
     result = await db.scalars(select(Product).order_by(Product.name))
     return list(result.all())
+
+
+@router.get("/{product_id}", response_model=ProductRead)
+async def get_product(product_id: uuid.UUID, db: DbSession, _=Depends(require_permission("inventory.view"))) -> Product:
+    product = await db.get(Product, product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return product
+
+
+@router.get("/{product_id}/analysis", response_model=ProductAnalysis)
+async def product_analysis(
+    product_id: uuid.UUID, db: DbSession, _=Depends(require_permission("inventory.view"))
+) -> ProductAnalysis:
+    """Sales over the last 90 days and recent purchase history for one product."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=90)
+
+    agg = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(ReceiptItem.quantity), 0),
+                func.coalesce(func.sum(ReceiptItem.line_total_minor), 0),
+                func.count(func.distinct(ReceiptItem.receipt_id)),
+            )
+            .join(Receipt, Receipt.id == ReceiptItem.receipt_id)
+            .where(
+                ReceiptItem.product_id == product_id,
+                Receipt.status == "completed",
+                Receipt.created_at >= cutoff,
+            )
+        )
+    ).one()
+
+    sale_rows = (
+        await db.execute(
+            select(Receipt.created_at, ReceiptItem.quantity, ReceiptItem.line_total_minor)
+            .join(Receipt, Receipt.id == ReceiptItem.receipt_id)
+            .where(ReceiptItem.product_id == product_id, Receipt.status == "completed")
+            .order_by(Receipt.created_at.desc())
+            .limit(10)
+        )
+    ).all()
+    recent_sales = [SalePoint(date=r[0], quantity=int(r[1]), amount_minor=int(r[2])) for r in sale_rows]
+
+    po_rows = (
+        await db.execute(
+            select(
+                PurchaseOrder.order_date,
+                PurchaseOrder.supplier_name,
+                PurchaseOrderLine.quantity_received,
+                PurchaseOrderLine.unit_cost_minor,
+                PurchaseOrder.status,
+            )
+            .join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderLine.purchase_order_id)
+            .where(PurchaseOrderLine.product_id == product_id)
+            .order_by(PurchaseOrder.order_date.desc().nullslast())
+            .limit(10)
+        )
+    ).all()
+    recent_purchases = [
+        PurchasePoint(
+            date=r[0], supplier_name=r[1], quantity=int(r[2] or 0),
+            unit_cost_minor=int(r[3] or 0), status=r[4],
+        )
+        for r in po_rows
+    ]
+
+    return ProductAnalysis(
+        sales_90d_units=int(agg[0]),
+        sales_90d_revenue_minor=int(agg[1]),
+        sales_90d_orders=int(agg[2]),
+        recent_sales=recent_sales,
+        recent_purchases=recent_purchases,
+    )
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
